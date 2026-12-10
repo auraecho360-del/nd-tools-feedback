@@ -62,38 +62,6 @@ function sessionCookie(value, maxAge = SESSION_SECONDS) {
   return "nd_admin_session=" + value + "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=" + maxAge;
 }
 
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, character => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  })[character]);
-}
-async function sendThankYouEmail(env, recipient, name) {
-  if (!env.RESEND_API_KEY || !env.FEEDBACK_FROM_EMAIL || !recipient) {
-    return { sent: false, reason: "Email service is not configured." };
-  }
-  const safeName = escapeHtml(name || "there");
-  try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        "Authorization": "Bearer " + env.RESEND_API_KEY,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        from: env.FEEDBACK_FROM_EMAIL,
-        to: [recipient],
-        subject: "Thank you for your feedback - ND TOOLS",
-        html: "<div style=\"font-family:Arial,sans-serif;line-height:1.6;color:#172033\"><h2>Thank you, " + safeName + "!</h2><p>We received your feedback successfully.</p><p>Your message helps us improve ND TOOLS. We appreciate you taking the time to share it with us.</p><p>Regards,<br>ND TOOLS Team</p></div>",
-        text: "Thank you, " + (name || "there") + "! We received your feedback successfully. Your message helps us improve ND TOOLS. We appreciate you taking the time to share it with us.\n\nRegards,\nND TOOLS Team"
-      })
-    });
-    if (!response.ok) return { sent: false, reason: "Email provider rejected the message." };
-    return { sent: true };
-  } catch {
-    return { sent: false, reason: "Email provider could not be reached." };
-  }
-}
-
 function sameOriginPost(request) {
   const origin = request.headers.get("Origin");
   return !origin || origin === new URL(request.url).origin;
@@ -194,12 +162,10 @@ export default {
       if (email) { const at = email.indexOf("@"); const dot = email.lastIndexOf("."); if (/\s/.test(email) || at < 1 || dot <= at + 1 || dot >= email.length - 1) return json({ ok: false, error: "Please enter a valid email address." }, 400, origin, request.url); }
       try {
         const result = await env.FEEDBACK_DB.prepare("INSERT INTO feedback (name, email, category, message) VALUES (?, ?, ?, ?)").bind(name || null, email || null, category, message).run();
-        const emailResult = email ? await sendThankYouEmail(env, email, name) : { sent: false, reason: "No email address provided." };
         return json({
           ok: true,
           message: "Thank you! Your feedback has been received.",
-          id: result.meta?.last_row_id ?? null,
-          emailSent: emailResult.sent
+          id: result.meta?.last_row_id ?? null
         }, 201, origin, request.url);
       } catch { return json({ ok: false, error: "We could not save your feedback. Please try again later." }, 500, origin, request.url); }
     }
