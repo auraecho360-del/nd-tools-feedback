@@ -4,6 +4,7 @@ const ALLOWED_ORIGINS = new Set([
   "http://127.0.0.1:8788"
 ]);
 const CATEGORIES = new Set(["Suggestion", "Bug Report", "Feature Request", "General Feedback", "Other"]);
+const SESSION_SECONDS = 60 * 60 * 8;
 
 function corsHeaders(origin, requestUrl) {
   const sameOrigin = origin && origin === new URL(requestUrl).origin;
@@ -12,63 +13,96 @@ function corsHeaders(origin, requestUrl) {
     "Access-Control-Allow-Origin": allowedOrigin,
     "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Credentials": "true",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin"
   };
 }
-function json(data, status, origin, requestUrl) {
+function json(data, status, origin, requestUrl, extraHeaders = {}) {
   return new Response(JSON.stringify(data), { status, headers: {
     ...corsHeaders(origin, requestUrl),
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
-    "X-Content-Type-Options": "nosniff"
+    "X-Content-Type-Options": "nosniff",
+    ...extraHeaders
   }});
 }
-function decodeBase64Url(value) {
+function base64url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+function fromBase64url(value) {
   const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - value.length % 4) % 4);
   return Uint8Array.from(atob(padded), c => c.charCodeAt(0));
 }
-async function verifyAccess(request, env) {
-  const team = String(env.ACCESS_TEAM_DOMAIN || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
-  const audiences = String(env.ACCESS_AUD || "").split(",").map(value => value.trim()).filter(Boolean);
-  if (!team || audiences.length === 0) return false;
-  const token = request.headers.get("Cf-Access-Jwt-Assertion");
-  if (!token) return false;
+async function hmacKey(secret) {
+  return crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+}
+async function createSession(secret) {
+  const payload = base64url(new TextEncoder().encode(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS })));
+  const signature = await crypto.subtle.sign("HMAC", await hmacKey(secret), new TextEncoder().encode(payload));
+  return payload + "." + base64url(new Uint8Array(signature));
+}
+async function validSession(request, secret) {
+  if (!secret) return false;
+  const cookie = request.headers.get("Cookie") || "";
+  const match = cookie.match(/(?:^|;\\s*)nd_admin_session=([A-Za-z0-9._-]+)/);
+  if (!match) return false;
   try {
-    const parts = token.split(".");
-    if (parts.length !== 3) return false;
-    const header = JSON.parse(new TextDecoder().decode(decodeBase64Url(parts[0])));
-    const claims = JSON.parse(new TextDecoder().decode(decodeBase64Url(parts[1])));
-    if (header.alg !== "RS256" || !header.kid) return false;
-    const issuer = "https://" + team;
-    const now = Math.floor(Date.now() / 1000);
-    if (claims.iss !== issuer || !Array.isArray(claims.aud) || !claims.aud.some(value => audiences.includes(value))) return false;
-    if (typeof claims.exp !== "number" || claims.exp <= now) return false;
-    if (typeof claims.nbf === "number" && claims.nbf > now) return false;
-    const keyResponse = await fetch(issuer + "/cdn-cgi/access/certs", { cf: { cacheTtl: 300, cacheEverything: true } });
-    if (!keyResponse.ok) return false;
-    const keySet = await keyResponse.json();
-    const jwk = (keySet.keys || []).find(key => key.kid === header.kid);
-    if (!jwk) return false;
-    const publicKey = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
-    const data = new TextEncoder().encode(parts[0] + "." + parts[1]);
-    return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", publicKey, decodeBase64Url(parts[2]), data);
-  } catch {
-    return false;
-  }
+    const parts = match[1].split(".");
+    if (parts.length !== 2) return false;
+    const ok = await crypto.subtle.verify("HMAC", await hmacKey(secret), fromBase64url(parts[1]), new TextEncoder().encode(parts[0]));
+    if (!ok) return false;
+    const payload = JSON.parse(new TextDecoder().decode(fromBase64url(parts[0])));
+    return Number.isInteger(payload.exp) && payload.exp > Math.floor(Date.now() / 1000);
+  } catch { return false; }
+}
+function sessionCookie(value, maxAge = SESSION_SECONDS) {
+  return "nd_admin_session=" + value + "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=" + maxAge;
+}
+function sameOriginPost(request) {
+  const origin = request.headers.get("Origin");
+  return !origin || origin === new URL(request.url).origin;
 }
 
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     const url = new URL(request.url);
-    const isApi = url.pathname.startsWith("/api/");
-    if (request.method === "OPTIONS" && isApi) {
+    if (request.method === "OPTIONS" && url.pathname.startsWith("/api/")) {
       return new Response(null, { status: 204, headers: corsHeaders(origin, request.url) });
     }
+
+    if (url.pathname === "/api/admin/login" && request.method === "POST") {
+      if (!sameOriginPost(request)) return json({ ok: false, error: "Origin not allowed." }, 403, origin, request.url);
+      if (!env.ADMIN_PASSWORD || !env.ADMIN_SESSION_SECRET) {
+        return json({ ok: false, error: "Admin login is not configured. The account administrator must add the required Worker secrets." }, 503, origin, request.url);
+      }
+      let body;
+      try { body = await request.json(); } catch { return json({ ok: false, error: "Invalid request." }, 400, origin, request.url); }
+      const supplied = typeof body.password === "string" ? body.password : "";
+      if (supplied.length < 1 || supplied.length > 256) return json({ ok: false, error: "Incorrect password." }, 401, origin, request.url);
+      const a = new TextEncoder().encode(supplied);
+      const b = new TextEncoder().encode(env.ADMIN_PASSWORD);
+      let diff = a.length ^ b.length;
+      for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a[i] || 0) ^ (b[i] || 0);
+      if (diff !== 0) return json({ ok: false, error: "Incorrect password." }, 401, origin, request.url);
+      const token = await createSession(env.ADMIN_SESSION_SECRET);
+      return json({ ok: true }, 200, origin, request.url, { "Set-Cookie": sessionCookie(token) });
+    }
+
+    if (url.pathname === "/api/admin/logout" && request.method === "POST") {
+      if (!sameOriginPost(request)) return json({ ok: false, error: "Origin not allowed." }, 403, origin, request.url);
+      return json({ ok: true }, 200, origin, request.url, { "Set-Cookie": sessionCookie("", 0) });
+    }
+
     if (url.pathname.startsWith("/api/admin/")) {
-      if (!(await verifyAccess(request, env))) {
-        return json({ ok: false, error: "Admin access is not authorized. Sign in through the protected Admin page." }, 401, origin, request.url);
+      if (!(await validSession(request, env.ADMIN_SESSION_SECRET))) {
+        return json({ ok: false, error: "Please sign in to the admin dashboard." }, 401, origin, request.url);
+      }
+      if (request.method === "GET" && url.pathname === "/api/admin/session") {
+        return json({ ok: true, authenticated: true }, 200, origin, request.url);
       }
       if (request.method === "GET" && url.pathname === "/api/admin/feedback") {
         try {
@@ -88,27 +122,25 @@ export default {
           if (conditions.length) query += " WHERE " + conditions.join(" AND ");
           query += " ORDER BY id DESC LIMIT 500";
           const result = await env.FEEDBACK_DB.prepare(query).bind(...values).all();
-          const stats = await env.FEEDBACK_DB.prepare(
-            "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END) AS new_count FROM feedback"
-          ).first();
+          const stats = await env.FEEDBACK_DB.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END) AS new_count FROM feedback").first();
           return json({ ok: true, feedback: result.results || [], stats: stats || { total: 0, new_count: 0 } }, 200, origin, request.url);
         } catch {
           return json({ ok: false, error: "Could not load feedback. Check that the database migration has completed." }, 500, origin, request.url);
         }
       }
       if (request.method === "DELETE" && url.pathname === "/api/admin/feedback") {
+        if (!sameOriginPost(request)) return json({ ok: false, error: "Origin not allowed." }, 403, origin, request.url);
         const id = Number(url.searchParams.get("id"));
         if (!Number.isSafeInteger(id) || id < 1) return json({ ok: false, error: "A valid feedback ID is required." }, 400, origin, request.url);
         try {
           const result = await env.FEEDBACK_DB.prepare("DELETE FROM feedback WHERE id = ?").bind(id).run();
           if (!result.meta?.changes) return json({ ok: false, error: "Feedback not found." }, 404, origin, request.url);
           return json({ ok: true }, 200, origin, request.url);
-        } catch {
-          return json({ ok: false, error: "Could not delete this feedback." }, 500, origin, request.url);
-        }
+        } catch { return json({ ok: false, error: "Could not delete this feedback." }, 500, origin, request.url); }
       }
       return json({ ok: false, error: "Not found." }, 404, origin, request.url);
     }
+
     if (url.pathname.startsWith("/api/")) {
       if (request.method === "GET" && url.pathname === "/api/health") {
         return json({ ok: true, service: "ND TOOLS Feedback API" }, 200, origin, request.url);
@@ -116,32 +148,21 @@ export default {
       if (request.method !== "POST" || url.pathname !== "/api/feedback") {
         return json({ ok: false, error: "Not found." }, 404, origin, request.url);
       }
-      if (origin && origin !== url.origin && !ALLOWED_ORIGINS.has(origin)) {
-        return json({ ok: false, error: "Origin not allowed." }, 403, origin, request.url);
-      }
-      const contentType = request.headers.get("Content-Type") || "";
-      if (!contentType.toLowerCase().includes("application/json")) {
-        return json({ ok: false, error: "Content-Type must be application/json." }, 415, origin, request.url);
-      }
+      if (origin && origin !== url.origin && !ALLOWED_ORIGINS.has(origin)) return json({ ok: false, error: "Origin not allowed." }, 403, origin, request.url);
+      if (!(request.headers.get("Content-Type") || "").toLowerCase().includes("application/json")) return json({ ok: false, error: "Content-Type must be application/json." }, 415, origin, request.url);
       let body;
-      try { body = await request.json(); } catch {
-        return json({ ok: false, error: "Invalid JSON." }, 400, origin, request.url);
-      }
+      try { body = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON." }, 400, origin, request.url); }
       const name = typeof body.name === "string" ? body.name.trim().slice(0, 80) : "";
       const email = typeof body.email === "string" ? body.email.trim().slice(0, 254) : "";
       const category = typeof body.category === "string" ? body.category.trim() : "";
       const message = typeof body.message === "string" ? body.message.trim() : "";
       if (!CATEGORIES.has(category)) return json({ ok: false, error: "Please choose a valid feedback category." }, 400, origin, request.url);
       if (!message || message.length > 3000) return json({ ok: false, error: "Message must contain between 1 and 3000 characters." }, 400, origin, request.url);
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ ok: false, error: "Please enter a valid email address." }, 400, origin, request.url);
+      if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return json({ ok: false, error: "Please enter a valid email address." }, 400, origin, request.url);
       try {
-        const result = await env.FEEDBACK_DB.prepare(
-          "INSERT INTO feedback (name, email, category, message) VALUES (?, ?, ?, ?)"
-        ).bind(name || null, email || null, category, message).run();
+        const result = await env.FEEDBACK_DB.prepare("INSERT INTO feedback (name, email, category, message) VALUES (?, ?, ?, ?)").bind(name || null, email || null, category, message).run();
         return json({ ok: true, message: "Thank you! Your feedback has been received.", id: result.meta?.last_row_id ?? null }, 201, origin, request.url);
-      } catch {
-        return json({ ok: false, error: "We could not save your feedback. Please try again later." }, 500, origin, request.url);
-      }
+      } catch { return json({ ok: false, error: "We could not save your feedback. Please try again later." }, 500, origin, request.url); }
     }
     if (!env.ASSETS) return new Response("Website assets are not configured.", { status: 503 });
     return env.ASSETS.fetch(request);
