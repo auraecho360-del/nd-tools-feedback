@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080d1c">
+  <meta name="robots" content="noindex,nofollow">
+  <title>ND TOOLS | Feedback Admin</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"> <span class="brand-mark">ND</span> ND TOOLS <small>FEEDBACK ADMIN</small></a>
+    <a class="back" href="/">Public Feedback ↗</a>
+  </header>
+  <main class="wrap">
+    <section class="intro">
+      <div class="eyebrow">PRIVATE WORKSPACE</div>
+      <h1>Feedback <span>Dashboard</span></h1>
+      <p>Review and manage messages submitted through ND TOOLS Feedback Center.</p>
+    </section>
+    <section id="accessNotice" class="notice" hidden>
+      <strong>Admin access is not configured yet.</strong>
+      <p>This dashboard must be protected by Cloudflare Access before it can display feedback. Ask the account administrator to finish the Access setup.</p>
+    </section>
+    <section class="stats">
+      <article class="stat"><span>Total feedback</span><strong id="totalCount">—</strong></article>
+      <article class="stat"><span>New feedback</span><strong id="newCount">—</strong></article>
+    </section>
+    <section class="panel">
+      <div class="toolbar">
+        <input id="searchInput" type="search" placeholder="Search name, email or message">
+        <select id="categoryFilter">
+          <option value="">All categories</option>
+          <option>Suggestion</option><option>Bug Report</option><option>Feature Request</option><option>General Feedback</option><option>Other</option>
+        </select>
+        <button id="refreshButton" type="button">Refresh</button>
+      </div>
+      <div id="status" class="status" role="status" aria-live="polite">Loading feedback…</div>
+      <div id="feedbackList" class="feedback-list"></div>
+    </section>
+  </main>
+  <script src="admin.js"></script>
+</body>
+</html>
