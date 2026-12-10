@@ -93,7 +93,7 @@ export default {
       return json({ ok: false, error: "Message must contain between 1 and 3000 characters." }, 400, origin, request.url);
     }
 
-    if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return json({ ok: false, error: "Please enter a valid email address." }, 400, origin, request.url);
     }
 
