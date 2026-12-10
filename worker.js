@@ -30,8 +30,8 @@ function decodeBase64Url(value) {
 }
 async function verifyAccess(request, env) {
   const team = String(env.ACCESS_TEAM_DOMAIN || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
-  const audience = String(env.ACCESS_AUD || "");
-  if (!team || !audience) return false;
+  const audiences = String(env.ACCESS_AUD || "").split(",").map(value => value.trim()).filter(Boolean);
+  if (!team || audiences.length === 0) return false;
   const token = request.headers.get("Cf-Access-Jwt-Assertion");
   if (!token) return false;
   try {
@@ -42,7 +42,7 @@ async function verifyAccess(request, env) {
     if (header.alg !== "RS256" || !header.kid) return false;
     const issuer = "https://" + team;
     const now = Math.floor(Date.now() / 1000);
-    if (claims.iss !== issuer || !Array.isArray(claims.aud) || !claims.aud.includes(audience)) return false;
+    if (claims.iss !== issuer || !Array.isArray(claims.aud) || !claims.aud.some(value => audiences.includes(value))) return false;
     if (typeof claims.exp !== "number" || claims.exp <= now) return false;
     if (typeof claims.nbf === "number" && claims.nbf > now) return false;
     const keyResponse = await fetch(issuer + "/cdn-cgi/access/certs", { cf: { cacheTtl: 300, cacheEverything: true } });
