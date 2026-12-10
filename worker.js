@@ -158,7 +158,7 @@ export default {
       const message = typeof body.message === "string" ? body.message.trim() : "";
       if (!CATEGORIES.has(category)) return json({ ok: false, error: "Please choose a valid feedback category." }, 400, origin, request.url);
       if (!message || message.length > 3000) return json({ ok: false, error: "Message must contain between 1 and 3000 characters." }, 400, origin, request.url);
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ ok: false, error: "Please enter a valid email address." }, 400, origin, request.url);
+      if (email) { const at = email.indexOf("@"); const dot = email.lastIndexOf("."); if (/\s/.test(email) || at < 1 || dot <= at + 1 || dot >= email.length - 1) return json({ ok: false, error: "Please enter a valid email address." }, 400, origin, request.url); }
       try {
         const result = await env.FEEDBACK_DB.prepare("INSERT INTO feedback (name, email, category, message) VALUES (?, ?, ?, ?)").bind(name || null, email || null, category, message).run();
         return json({ ok: true, message: "Thank you! Your feedback has been received.", id: result.meta?.last_row_id ?? null }, 201, origin, request.url);
