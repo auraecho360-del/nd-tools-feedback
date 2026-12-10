@@ -1,0 +1,45 @@
+{
+  "name": "nd-tools-admin-desktop",
+  "version": "1.0.0",
+  "description": "ND TOOLS Feedback Admin for Windows",
+  "main": "electron/main.js",
+  "author": "ND TOOLS",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.ndtools.feedbackadmin",
+    "productName": "ND TOOLS Admin",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ND TOOLS Admin"
+    }
+  }
+}
