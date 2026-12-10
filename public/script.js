@@ -1,4 +1,4 @@
-const API_URL = "/api/feedback";
+const API_URL = "https://nd-tools-feedback.auraecho360.workers.dev/api/feedback";
 
 const feedbackForm = document.getElementById("feedbackForm");
 const messageInput = document.getElementById("message");
