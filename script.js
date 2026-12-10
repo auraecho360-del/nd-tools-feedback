@@ -1,4 +1,4 @@
-const API_URL = "https://nd-tools-feedback-api.YOUR-SUBDOMAIN.workers.dev/api/feedback";
+const API_URL = "/api/feedback";
 
 const feedbackForm = document.getElementById("feedbackForm");
 const messageInput = document.getElementById("message");
@@ -45,13 +45,8 @@ feedbackForm.addEventListener("submit", async (event) => {
     return;
   }
 
-  if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     showStatus("Please enter a valid email address.", "error");
-    return;
-  }
-
-  if (API_URL.includes("YOUR-SUBDOMAIN")) {
-    showStatus("The feedback server is not connected yet. Please try again later.", "error");
     return;
   }
 
