@@ -45,9 +45,10 @@ feedbackForm.addEventListener("submit", async (event) => {
     return;
   }
 
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (email) { const at = email.indexOf("@"); const dot = email.lastIndexOf("."); if (/\s/.test(email) || at < 1 || dot <= at + 1 || dot >= email.length - 1) {
     showStatus("Please enter a valid email address.", "error");
     return;
+  }
   }
 
   submitButton.disabled = true;
