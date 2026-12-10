@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080d1c">
+  <meta name="description" content="Share your ideas, suggestions and feedback with ND TOOLS.">
+  <title>ND TOOLS | Feedback Center</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="header">
+    <a class="logo" href="#">
+      <span class="logo-icon">ND</span>
+      <span>ND TOOLS</span>
+    </a>
+    <span class="header-label">FEEDBACK CENTER</span>
+  </header>
+
+  <main class="main">
+    <section class="hero">
+      <div class="hero-tag">
+        <span class="status-dot"></span>
+        WE VALUE YOUR VOICE
+      </div>
+
+      <h1>Your feedback<br><span>makes us better.</span></h1>
+
+      <p class="hero-description">
+        Have an idea, suggestion, or found something that needs fixing?
+        We'd love to hear from you.
+      </p>
+    </section>
+
+    <section class="feedback-card">
+      <div class="card-heading">
+        <div>
+          <h2>Share your feedback</h2>
+          <p>Tell us what you think about ND TOOLS.</p>
+        </div>
+        <span class="card-icon">✦</span>
+      </div>
+
+      <form id="feedbackForm">
+        <div class="field">
+          <label for="name">Your Name <span>(Optional)</span></label>
+          <input id="name" name="name" type="text"
+            maxlength="80" placeholder="Enter your name">
+        </div>
+
+        <div class="field">
+          <label for="email">Email Address <span>(Optional)</span></label>
+          <input id="email" name="email" type="email"
+            maxlength="254" placeholder="you@example.com">
+        </div>
+
+        <div class="field">
+          <label for="category">Feedback Category <span class="required">*</span></label>
+          <select id="category" name="category" required>
+            <option value="">Choose a category</option>
+            <option value="Suggestion">Suggestion</option>
+            <option value="Bug Report">Bug Report</option>
+            <option value="Feature Request">Feature Request</option>
+            <option value="General Feedback">General Feedback</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="message">Your Message <span class="required">*</span></label>
+          <textarea id="message" name="message"
+            rows="6" maxlength="3000" required
+            placeholder="Write your feedback here..."></textarea>
+          <div class="character-count">
+            <span id="charCount">0</span> / 3000
+          </div>
+        </div>
+
+        <button type="submit" id="submitButton">
+          <span>Submit Feedback</span>
+          <span aria-hidden="true">→</span>
+        </button>
+
+        <p class="privacy-note">
+          Your feedback helps us improve ND TOOLS.
+        </p>
+
+        <div id="formStatus" class="form-status"
+          role="status" aria-live="polite"></div>
+      </form>
+    </section>
+
+    <section class="bottom-note">
+      <span>✦</span>
+      Thank you for helping us make ND TOOLS better.
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>© 2026 ND TOOLS. All rights reserved.</p>
+    <p>Built to make everyday tasks easier.</p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
