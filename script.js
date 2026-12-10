@@ -1,3 +1,5 @@
+const API_URL = "https://nd-tools-feedback-api.YOUR-SUBDOMAIN.workers.dev/api/feedback";
+
 const feedbackForm = document.getElementById("feedbackForm");
 const messageInput = document.getElementById("message");
 const charCount = document.getElementById("charCount");
@@ -6,12 +8,10 @@ const submitButton = document.getElementById("submitButton");
 
 const MAX_MESSAGE_LENGTH = 3000;
 
-// Character Counter
 messageInput.addEventListener("input", () => {
   charCount.textContent = messageInput.value.length;
 });
 
-// Show status messages
 function showStatus(message, type) {
   formStatus.textContent = message;
   formStatus.style.display = "block";
@@ -25,8 +25,7 @@ function showStatus(message, type) {
   }
 }
 
-// Basic Form Validation
-feedbackForm.addEventListener("submit", (event) => {
+feedbackForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
   const name = document.getElementById("name").value.trim();
@@ -41,31 +40,49 @@ feedbackForm.addEventListener("submit", (event) => {
     return;
   }
 
-  if (!message) {
-    showStatus("Please enter your feedback message.", "error");
+  if (!message || message.length > MAX_MESSAGE_LENGTH) {
+    showStatus("Please enter a message between 1 and 3000 characters.", "error");
     return;
   }
 
-  if (message.length > MAX_MESSAGE_LENGTH) {
-    showStatus("Your message is too long.", "error");
-    return;
-  }
-
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
     showStatus("Please enter a valid email address.", "error");
     return;
   }
 
-  // Frontend test only: no data is sent or stored yet.
-  showStatus(
-    "Your form is working! Secure submission will be enabled after the backend is connected.",
-    "success"
-  );
+  if (API_URL.includes("YOUR-SUBDOMAIN")) {
+    showStatus("The feedback server is not connected yet. Please try again later.", "error");
+    return;
+  }
 
-  console.log("Feedback form validation successful:", {
-    name,
-    email,
-    category,
-    message
-  });
+  submitButton.disabled = true;
+  submitButton.querySelector("span:first-child").textContent = "Sending...";
+
+  try {
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, email, category, message })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.ok) {
+      throw new Error(result.error || "Submission failed.");
+    }
+
+    showStatus("Thank you! Your feedback has been received.", "success");
+    feedbackForm.reset();
+    charCount.textContent = "0";
+  } catch (error) {
+    showStatus(
+      error.message === "Failed to fetch"
+        ? "Could not connect to the feedback server. Please try again later."
+        : error.message,
+      "error"
+    );
+  } finally {
+    submitButton.disabled = false;
+    submitButton.querySelector("span:first-child").textContent = "Submit Feedback";
+  }
 });
