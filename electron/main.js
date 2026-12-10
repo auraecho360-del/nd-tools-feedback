@@ -21,14 +21,19 @@ function createWindow() {
   });
 
   window.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith("https://") && !url.startsWith(ALLOWED_ORIGIN)) {
-      shell.openExternal(url);
-    }
+    try {
+      const target = new URL(url);
+      if (target.protocol === "https:" && target.origin !== ALLOWED_ORIGIN) shell.openExternal(url);
+    } catch {}
     return { action: "deny" };
   });
 
   window.webContents.on("will-navigate", (event, url) => {
-    if (!url.startsWith(ALLOWED_ORIGIN)) event.preventDefault();
+    try {
+      if (new URL(url).origin !== ALLOWED_ORIGIN) event.preventDefault();
+    } catch {
+      event.preventDefault();
+    }
   });
 
   window.loadURL(DASHBOARD_URL);
