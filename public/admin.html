@@ -19,25 +19,36 @@
       <h1>Feedback <span>Dashboard</span></h1>
       <p>Review and manage messages submitted through ND TOOLS Feedback Center.</p>
     </section>
-    <section id="accessNotice" class="notice" hidden>
-      <strong>Admin access is not configured yet.</strong>
-      <p>This dashboard must be protected by Cloudflare Access before it can display feedback. Ask the account administrator to finish the Access setup.</p>
+    <section id="loginPanel" class="panel login-panel" hidden>
+      <h2>Admin sign in</h2>
+      <p>Enter the administrator password to continue.</p>
+      <form id="loginForm">
+        <label for="adminPassword">Admin password</label>
+        <input id="adminPassword" type="password" autocomplete="current-password" maxlength="256" required>
+        <button type="submit">Sign in</button>
+      </form>
+      <p id="loginMessage" class="status" role="status" aria-live="polite"></p>
     </section>
-    <section class="stats">
-      <article class="stat"><span>Total feedback</span><strong id="totalCount">—</strong></article>
-      <article class="stat"><span>New feedback</span><strong id="newCount">—</strong></article>
-    </section>
-    <section class="panel">
-      <div class="toolbar">
-        <input id="searchInput" type="search" placeholder="Search name, email or message">
-        <select id="categoryFilter">
-          <option value="">All categories</option>
-          <option>Suggestion</option><option>Bug Report</option><option>Feature Request</option><option>General Feedback</option><option>Other</option>
-        </select>
-        <button id="refreshButton" type="button">Refresh</button>
+    <section id="dashboard" hidden>
+      <div class="toolbar" style="justify-content:flex-end;margin-bottom:16px">
+        <button id="logoutButton" type="button">Sign out</button>
       </div>
-      <div id="status" class="status" role="status" aria-live="polite">Loading feedback…</div>
-      <div id="feedbackList" class="feedback-list"></div>
+      <section class="stats">
+        <article class="stat"><span>Total feedback</span><strong id="totalCount">—</strong></article>
+        <article class="stat"><span>New feedback</span><strong id="newCount">—</strong></article>
+      </section>
+      <section class="panel">
+        <div class="toolbar">
+          <input id="searchInput" type="search" placeholder="Search name, email or message">
+          <select id="categoryFilter">
+            <option value="">All categories</option>
+            <option>Suggestion</option><option>Bug Report</option><option>Feature Request</option><option>General Feedback</option><option>Other</option>
+          </select>
+          <button id="refreshButton" type="button">Refresh</button>
+        </div>
+        <div id="status" class="status" role="status" aria-live="polite">Loading feedback…</div>
+        <div id="feedbackList" class="feedback-list"></div>
+      </section>
     </section>
   </main>
   <script src="admin.js"></script>
