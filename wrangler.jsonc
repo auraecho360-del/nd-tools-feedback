@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nd-tools-feedback-api",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-10",
+  "d1_databases": [
+    {
+      "binding": "FEEDBACK_DB",
+      "database_name": "nd-tools-feedback-db",
+      "database_id": "5f7ea72b-10b8-4bfc-821b-55ea8427b3ac"
+    }
+  ]
+}
