@@ -15,5 +15,8 @@
       "database_id": "5f7ea72b-10b8-4bfc-821b-55ea8427b3ac",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  "build": {
+    "command": "npx wrangler d1 migrations apply FEEDBACK_DB --remote"
+  }
 }
