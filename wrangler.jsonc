@@ -3,11 +3,20 @@
   "name": "nd-tools-feedback-api",
   "main": "worker.js",
   "compatibility_date": "2026-12-10",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
   "d1_databases": [
     {
       "binding": "FEEDBACK_DB",
       "database_name": "nd-tools-feedback-db",
-      "database_id": "5f7ea72b-10b8-4bfc-821b-55ea8427b3ac"
+      "database_id": "5f7ea72b-10b8-4bfc-821b-55ea8427b3ac",
+      "migrations_dir": "migrations"
     }
-  ]
+  ],
+  "build": {
+    "command": "npx wrangler d1 migrations apply FEEDBACK_DB --remote"
+  }
 }
